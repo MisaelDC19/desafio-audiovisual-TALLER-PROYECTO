@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Desafío Audiovisual — Ifigenia, el zorzal y la muerte | Ingeniería de Sistemas</title>
+<meta name="description" content="Proyecto final de Ingeniería de Sistemas: adaptación audiovisual de 'Ifigenia, el zorzal y la muerte' de Oscar Cerruto, modelada como un sistema de información." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,900;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+/* =========================================================
+   TOKENS — paleta y tipografía
+   ink      = tinta nocturna (noche de la revolución)
+   paper    = papel de plano técnico
+   signal   = ámbar, la señal confirmada
+   alert    = rojo, el cuello de botella / dato faltante
+   resolve  = verde, el sistema ya corregido
+   ========================================================= */
+:root{
+  --ink:#10161d;
+  --ink-2:#1b2530;
+  --ink-soft:#4b5560;
+  --paper:#eef1f2;
+  --paper-2:#ffffff;
+  --line:#ccd4d7;
+  --text:#182028;
+  --muted:#57626b;
+  --signal:#c68a2e;       /* uso: sobre fondos oscuros */
+  --signal-ink:#8c5f1c;   /* uso: texto sobre fondos claros (contraste) */
+  --alert:#a63c2c;
+  --alert-soft:#f4e2dd;
+  --resolve:#2e6b52;
+  --resolve-soft:#dde9e2;
+  --radius:14px;
+  --maxw:1120px;
+  --font-display:'Fraunces', Georgia, serif;
+  --font-body:'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono:'IBM Plex Mono', ui-monospace, 'Courier New', monospace;
+}
+
+/* =========================================================
+   BASE
+   ========================================================= */
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--text);
+  font-family:var(--font-body);
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{
+  font-family:var(--font-display);
+  font-weight:600;
+  line-height:1.15;
+  margin:0 0 .5em;
+  color:var(--text);
+}
+p{margin:0 0 1em;}
+a{color:inherit;}
+img{max-width:100%;display:block;}
+.skip-link{
+  position:absolute;left:-999px;top:0;
+  background:var(--signal);color:var(--ink);
+  padding:.6em 1em;font-family:var(--font-mono);font-size:14px;
+  z-index:100;
+}
+.skip-link:focus{left:12px;top:12px;}
+:focus-visible{outline:3px solid var(--signal-ink);outline-offset:3px;}
+
+/* =========================================================
+   LÍNEA DE SEÑAL — firma visual del proyecto
+   Tinta (relato) -> rojo (cuello de botella) -> ámbar/verde (sistema corregido)
+   Decorativa; solo visible en pantallas amplias.
+   ========================================================= */
+.rail{
+  position:fixed;top:0;left:28px;bottom:0;width:3px;border-radius:3px;
+  background:linear-gradient(to bottom,
+    var(--ink-soft) 0%, var(--ink-soft) 38%,
+    var(--alert) 55%, var(--signal) 74%, var(--resolve) 100%);
+  opacity:.85;display:none;
+}
+@media (min-width:1180px){ .rail{display:block;} }
+
+/* =========================================================
+   NAV RÁPIDA
+   ========================================================= */
+.quicknav{
+  position:sticky;top:0;z-index:50;
+  background:var(--ink);border-bottom:1px solid var(--ink-2);
+  overflow-x:auto;
+}
+.quicknav ul{
+  list-style:none;display:flex;gap:4px;margin:0;padding:10px 20px;
+  max-width:var(--maxw);margin-inline:auto;white-space:nowrap;
+}
+.quicknav a{
+  font-family:var(--font-mono);font-size:12.5px;text-decoration:none;
+  color:#c7cdd3;padding:8px 12px;border-radius:8px;transition:background .15s,color .15s;
+}
+.quicknav a:hover, .quicknav a:focus-visible{background:var(--ink-2);color:var(--signal);}
+
+/* =========================================================
+   LAYOUT GENERAL DE SECCIÓN
+   ========================================================= */
+.section{
+  padding:88px 24px;scroll-margin-top:56px;
+}
+.section > .inner{max-width:var(--maxw);margin:0 auto;}
+.eyebrow{
+  font-family:var(--font-mono);font-size:13px;letter-spacing:.02em;
+  color:var(--signal-ink);margin:0 0 14px;display:flex;align-items:center;gap:10px;
+}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--signal-ink);display:inline-block;}
+.section h2{font-size:clamp(28px,4vw,38px);}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;}
+.placeholder{
+  border:1.5px dashed var(--line);border-radius:var(--radius);
+  background:var(--paper-2);padding:20px 22px;color:var(--muted);
+  font-size:15px;
+}
+.placeholder strong{color:var(--text);}
+
+/* =========================================================
+   HERO / INICIO
+   ========================================================= */
+.hero{
+  background:var(--ink);color:#eef1f2;padding:110px 24px 90px;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 22%, rgba(255,255,255,.35) 50%, transparent 52%),
+    radial-gradient(1.5px 1.5px at 78% 15%, rgba(255,255,255,.25) 50%, transparent 52%),
+    radial-gradient(1.5px 1.5px at 45% 70%, rgba(255,255,255,.2) 50%, transparent 52%),
+    radial-gradient(1.5px 1.5px at 90% 55%, rgba(255,255,255,.3) 50%, transparent 52%),
+    radial-gradient(1.5px 1.5px at 25% 85%, rgba(255,255,255,.18) 50%, transparent 52%);
+  background-size:100% 100%;
+}
+.hero .eyebrow{color:var(--signal);}
+.hero .eyebrow::before{background:var(--signal);}
+.hero h1{
+  font-family:var(--font-display);font-style:italic;font-weight:600;
+  font-size:clamp(34px,6vw,58px);color:#f6f4ee;max-width:16ch;
+}
+.hero .thesis{font-size:18px;color:#c7cdd3;max-width:56ch;margin-top:14px;}
+.credential{
+  margin-top:44px;display:flex;flex-wrap:wrap;gap:14px;
+}
+.credential .card{
+  border:1px solid var(--ink-2);background:rgba(255,255,255,.03);
+  border-radius:12px;padding:14px 20px;min-width:220px;
+}
+.credential .label{font-family:var(--font-mono);font-size:11.5px;color:#8891a0;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
+.credential .value{font-size:16px;color:#f6f4ee;font-weight:500;}
+
+/* =========================================================
+   CAMINO DEL HÉROE
+   ========================================================= */
+.hero-journey{list-style:none;margin:0;padding:0;counter-reset:stage;}
+.hero-journey li{
+  counter-increment:stage;position:relative;padding:22px 0 22px 62px;
+  border-bottom:1px solid var(--line);
+}
+.hero-journey li:last-child{border-bottom:none;}
+.hero-journey li::before{
+  content:counter(stage);
+  position:absolute;left:0;top:20px;width:38px;height:38px;border-radius:50%;
+  background:var(--paper-2);border:1.5px solid var(--signal-ink);color:var(--signal-ink);
+  font-family:var(--font-mono);font-size:14px;font-weight:500;
+  display:flex;align-items:center;justify-content:center;
+}
+.hero-journey h3{font-size:19px;margin-bottom:6px;}
+
+/* =========================================================
+   STORYBOARD — grid de imágenes
+   ========================================================= */
+.storyboard-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:20px;
+}
+.storyboard-frame{margin:0;background:var(--paper-2);border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);}
+.storyboard-frame img{
+  width:100%;aspect-ratio:4/3;object-fit:cover;
+  background:repeating-linear-gradient(45deg, #e4e8e9, #e4e8e9 10px, #eef1f2 10px, #eef1f2 20px);
+  border-bottom:1.5px dashed var(--line);
+}
+.storyboard-frame figcaption{padding:10px 14px;font-size:13.5px;color:var(--muted);font-family:var(--font-mono);}
+
+/* =========================================================
+   CONTENEDOR RESPONSIVO DE MEDIA (video / presentación)
+   ========================================================= */
+.media-frame{
+  position:relative;width:100%;aspect-ratio:16/9;
+  border-radius:var(--radius);overflow:hidden;background:var(--ink);
+}
+.media-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
+
+/* =========================================================
+   SECCIÓN DESTACADA — INGENIERÍA DE SISTEMAS
+   ========================================================= */
+.systems{background:var(--ink-2);color:#eef1f2;}
+.systems .eyebrow{color:var(--signal);}
+.systems .eyebrow::before{background:var(--signal);}
+.systems h2{color:#f6f4ee;}
+.systems .lede{color:#c7cdd3;}
+.systems-block{
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+  border-radius:var(--radius);padding:28px;margin-top:28px;
+}
+.systems-block h3{color:#f6f4ee;font-size:20px;display:flex;align-items:center;gap:10px;}
+.systems-block.diagnosis h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--alert);}
+.systems-block.proposal h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--resolve);}
+.systems-block .placeholder{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.18);color:#c7cdd3;}
+.systems-block .placeholder strong{color:#eef1f2;}
+
+.table-scroll{overflow-x:auto;margin-top:10px;}
+.actor-table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:520px;}
+.actor-table th,.actor-table td{
+  text-align:left;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.12);
+}
+.actor-table th{font-family:var(--font-mono);font-size:12.5px;color:var(--signal);text-transform:uppercase;letter-spacing:.04em;}
+.actor-table td{color:#dde1e6;}
+
+.diagram-frame{
+  border:1.5px dashed rgba(255,255,255,.3);border-radius:var(--radius);
+  padding:14px;background:rgba(255,255,255,.03);
+}
+.diagram-frame img{
+  width:100%;border-radius:8px;
+  background:repeating-linear-gradient(45deg, rgba(255,255,255,.05), rgba(255,255,255,.05) 10px, rgba(255,255,255,.02) 10px, rgba(255,255,255,.02) 20px);
+  min-height:220px;
+}
+.diagram-frame figcaption{margin-top:10px;font-family:var(--font-mono);font-size:13px;color:#9aa2ab;}
+
+/* =========================================================
+   DOCUMENTACIÓN DE IA — tarjetas de iteración
+   ========================================================= */
+.ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;margin-top:10px;}
+.ai-card{
+  background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px;
+}
+.ai-card .tag{
+  display:inline-block;font-family:var(--font-mono);font-size:12px;color:var(--signal-ink);
+  border:1px solid var(--signal-ink);border-radius:20px;padding:3px 12px;margin-bottom:14px;
+}
+.ai-card dl{margin:0;}
+.ai-card dt{
+  font-family:var(--font-mono);font-size:11.5px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.05em;margin-top:14px;
+}
+.ai-card dt:first-child{margin-top:0;}
+.ai-card dd{margin:4px 0 0;font-size:14.5px;color:var(--text);}
+.ai-card dd.err{color:var(--alert);}
+.ai-card dd.fix{color:var(--resolve);}
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+.footer{background:var(--ink);color:#c7cdd3;padding:70px 24px 40px;}
+.footer h2{color:#f6f4ee;}
+.footer .placeholder{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.18);color:#c7cdd3;}
+.footer .placeholder strong{color:#eef1f2;}
+.footer .credits{
+  margin-top:40px;padding-top:24px;border-top:1px solid var(--ink-2);
+  font-family:var(--font-mono);font-size:12.5px;color:#8891a0;
+  display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+@media (max-width:640px){
+  .section{padding:64px 18px;}
+  .actor-table{min-width:0;font-size:13.5px;}
+}
+
+/* =========================================================
+   MOVIMIENTO REDUCIDO
+   ========================================================= */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto;}
+  *{transition:none !important;}
+}
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#relato">Saltar al contenido</a>
+<div class="rail" aria-hidden="true"></div>
+
+<nav class="quicknav" aria-label="Navegación de secciones">
+  <ul>
+    <li><a href="#inicio">Inicio</a></li>
+    <li><a href="#relato">Relato</a></li>
+    <li><a href="#adaptacion">Adaptación</a></li>
+    <li><a href="#heroe">Héroe</a></li>
+    <li><a href="#storyboard">Storyboard</a></li>
+    <li><a href="#video">Video</a></li>
+    <li><a href="#sistemas">Sistemas</a></li>
+    <li><a href="#documentacion-ia">Doc. IA</a></li>
+    <li><a href="#presentacion">Presentación</a></li>
+    <li><a href="#footer">Créditos</a></li>
+  </ul>
+</nav>
+
+
+<main>
+
+  <!-- =========================================================
+       1. HEADER / INICIO
+       ========================================================= -->
+  <header id="inicio" class="section hero">
+    <div class="inner">
+      <p class="eyebrow">Proyecto — mención en ingeniería de sistemas</p>
+      <h1>Desafío Audiovisual: Ifigenia, el zorzal y la muerte</h1>
+      <p class="thesis">De un cuento boliviano sobre una revolución nocturna a un modelo de sistema de información: por qué la decisión del protagonista falló, y cómo se corrige.</p>
+
+      <div class="credential">
+        <div class="card">
+          <div class="label">Estudiante</div>
+          <!-- Reemplaza el texto de abajo por tu nombre completo -->
+          <div class="value">MISAEL ALEJANDRO DEL CARPIO GAMBOA</div>
+        </div>
+        <div class="card">
+          <div class="label">Mención</div>
+          <div class="value">Ingeniería de Sistemas</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       2. EL RELATO
+       ========================================================= -->
+  <section id="relato" class="section">
+    <div class="inner">
+      <p class="eyebrow">02 · el relato</p>
+      <h2>El cuento original</h2>
+      
+
+      <div class="placeholder">
+        <!-- Pega aquí un resumen breve del cuento (2 a 4 párrafos): contexto histórico, protagonista, y el hecho central de la trama. No copies fragmentos textuales extensos del cuento; usa tus propias palabras. -->
+        <strong>En la madrugada de una violenta revolución en La Paz, un auditor recién nombrado despierta sobresaltado por los disparos. Tras recibir la inesperada visita de una misteriosa mujer (a quien él llama Ifigenia), el protagonista se aventura ciegamente por las calles bajo fuego cruzado con la intención de llegar a su nuevo trabajo. Sin embargo, su travesía culmina de forma trágica al ser abatido en una escalera al recibir un fusil de sus supuestos aliados.</strong>
+      </div>
+
+      <div class="placeholder" style="margin-top:16px;">
+        <strong>Fuente:</strong> Cerruto, Oscar. "Ifigenia, el zorzal y la muerte".
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       3. ADAPTACIÓN
+       ========================================================= -->
+  <section id="adaptacion" class="section">
+    <div class="inner">
+      <p class="eyebrow">03 · adaptación</p>
+      <h2>Del relato al sistema de información</h2>
+      
+      <div class="placeholder">
+        <strong>El trágico desenlace del relato original se reinterpreta no como un accidente del destino, sino como una falla crítica en un sistema de toma de decisiones. El protagonista avanza por la ciudad sin información (datos de entrada nulos), lo que lo lleva a una zona de riesgo. Desde la Ingeniería de Sistemas, esto se analiza como un cuello de botella comunicacional, proponiendo modelar un ecosistema donde las entradas de datos alimenten un proceso de evaluación de riesgo antes de que el usuario ejecute la acción.</strong>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       4. CAMINO DEL HÉROE
+       ========================================================= -->
+  <section id="heroe" class="section">
+    <div class="inner">
+      <p class="eyebrow">04 · camino del héroe</p>
+      <h2>Las 10 etapas adaptadas</h2>
+      
+      <ol class="hero-journey">
+        <li><h3>Mundo ordinario</h3><p class="placeholder">Un auditor metódico y solitario, cuya vida cambia al conseguir empleo en el Consorcio Términus.</p></li>
+        <li><h3>Llamado</h3><p class="placeholder">Estalla una violenta revolución y siente la necesidad de ir a su trabajo a pesar del caos.</p></li>
+        <li><h3>Duda</h3><p class="placeholder">Siente un pánico profundo y vomita en un zaguán al ver pasar un camión con gente armada.</p></li>
+        <li><h3>Mentor</h3><p class="placeholder">Un extranjero con casco cruza la zona de fuego, sirviéndole de inspiración temeraria para avanzar.</p></li>
+        <li><h3>Cruce del umbral</h3><p class="placeholder">Abandona su refugio y corre por las calles exponiéndose directamente a las balas.</p></li>
+        <li><h3>Pruebas</h3><p class="placeholder">Esquiva explosiones de mortero y sobrevive al estallido de una granada junto a una barricada.</p></li>
+        <li><h3>Gran desafío</h3><p class="placeholder">Llega a la casa de su amigo buscando refugio, pero lo meten al combate dándole un fusil.</p></li>
+        <li><h3>Recompensa</h3><p class="placeholder">No hay recompensa; se enfrenta a la cruda realidad de que decidir a ciegas es fatal.</p></li>
+        <li><h3>Regreso</h3><p class="placeholder">Inicia el descenso físico por la escalera descubierta, truncando su viaje para siempre.</p></li>
+        <li><h3>Transformación</h3><p class="placeholder">Se evidencia que, sin un sistema de información, la voluntad humana no basta para sobrevivir al caos.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       5. STORYBOARD
+       ========================================================= -->
+  <section id="storyboard" class="section">
+    <div class="inner">
+      <p class="eyebrow">05 · storyboard</p>
+      <h2>Escenas del guion</h2>
+      
+      <div class="storyboard-grid">
+        <!-- Parte A — El relato -->
+        <figure class="storyboard-frame">
+          <!-- Reemplaza src por la ruta de tu imagen de la escena A1 -->
+          <img src="imagenes/escena-a1.jpg" alt="Escena A1" />
+          <figcaption>Escena A1</figcaption>
+        </figure>
+        <figure class="storyboard-frame">
+          <img src="imagenes/escena-a2.jpg" alt="Escena A2" />
+          <figcaption>Escena A2</figcaption>
+        </figure>
+        <figure class="storyboard-frame">
+          <img src="imagenes/escena-a3.jpg" alt="Escena A3" />
+          <figcaption>Escena A3</figcaption>
+        </figure>
+        <figure class="storyboard-frame">
+          <img src="imagenes/escena-a4.jpg" alt="Escena A4" />
+          <figcaption>Escena A4</figcaption>
+        </figure>
+        <figure class="storyboard-frame">
+          <img src="imagenes/escena-a5.jpg" alt="Escena A5" />
+          <figcaption>Escena A5</figcaption>
+        </figure>
+        <figure class="storyboard-frame">
+          <img src="imagenes/escena-a6.jpg" alt="Escena A6" />
+          <figcaption>Escena A6</figcaption>
+        </figure>
+        <!-- Parte B — La propuesta -->
+        <figure class="storyboard-frame">
+          <img src="imagenes/escena-b1.jpg" alt="Escena B1" />
+          <figcaption>Escena B1</figcaption>
+        </figure>
+        <figure class="storyboard-frame">
+          <img src="imagenes/escena-b2.jpg" alt="Escena B2" />
+          <figcaption>Escena B2</figcaption>
+        </figure>
+        <figure class="storyboard-frame">
+          <img src="imagenes/escena-b3.jpg" alt="Escena B3" />
+          <figcaption>Escena B3</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       6. VIDEO FINAL
+       ========================================================= -->
+  <section id="video" class="section">
+    <div class="inner">
+      <p class="eyebrow">06 · video final</p>
+      <h2>El cortometraje</h2>
+      
+      <div class="media-frame" >
+        <!-- Reemplaza el src de abajo por el enlace de embed de tu video -->
+        <iframe src="https://drive.google.com/file/d/1IwCsM-vPmkG3Mw32xldXxVZLlGNrLcz6/preview" width="640" height="480"></iframe>
+      </div>
+      <div style="text-align: center; margin-top: 25px;">
+        <p style="color: #8892b0; font-size: 0.9rem; margin-bottom: 5px;">¿El reproductor no carga?</p>
+        <a href="https://youtube.com/shorts/0crL7ANxu60" 
+           target="_blank" 
+           rel="noopener noreferrer" 
+           style="color: #64ffda; text-decoration: none; font-weight: bold; border-bottom: 1px solid #64ffda; padding-bottom: 2px;">
+          Ver el cortometraje directamente en YouTube ↗
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       7. SECCIÓN DE INGENIERÍA DE SISTEMAS
+       ========================================================= -->
+  <section id="sistemas" class="section systems">
+    <div class="inner">
+      <p class="eyebrow">07 · ingeniería de sistemas</p>
+      <h2>El modelo de sistema</h2>
+      <p class="lede">El aporte específico de la mención: actores, el cuello de botella identificado, la propuesta de mejora y el diagrama del proceso.</p>
+
+      <!-- 7.1 Lista de actores -->
+      <div class="systems-block">
+        <h3>Lista de actores</h3>
+        <div class="table-scroll">
+          <table class="actor-table">
+            <thead>
+              <tr><th>Actor</th><th>Rol en el sistema</th><th>Aporte / dato que entrega</th></tr>
+            </thead>
+            <tbody>
+              <!-- Duplica esta fila tantas veces como actores tengas y reemplaza el texto entre corchetes -->
+              <tr><td>El Protagonista (Auditor)</td><td>Ejecutor de la acción</td><td>Genera la necesidad de moverse, pero carece de datos del entorno.</td></tr>
+              <tr><td>Civiles en tránsito</td><td>Nodos aislados</td><td>Poseen información visual pero no la comparten con el resto del sistema.</td></tr>
+              <tr><td>Grupos armados</td><td>Entorno inestable</td><td>Alteran las condiciones de seguridad y la ruta en tiempo real.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 7.2 Problema identificado -->
+      <div class="systems-block diagnosis">
+        <h3>Problema identificado — el cuello de botella</h3>
+        <div class="placeholder">
+          <!-- Pega aquí tu diagnóstico del cuello de botella de información: dónde y por qué falla el proceso original. -->
+          <strong>Aislamiento de la información. El sistema original falla porque el actor toma decisiones basadas únicamente en su rango de visión, sin retroalimentación de otras zonas, provocando un ruteo fatal hacia el fuego cruzado.</strong>
+        </div>
+      </div>
+
+      <!-- 7.3 Propuesta de mejora -->
+      <div class="systems-block proposal">
+        <h3>Propuesta de mejora</h3>
+        <div class="placeholder">
+          <!-- Pega aquí tu propuesta: qué entradas, proceso y salidas cambian para resolver el cuello de botella. -->
+          <strong>Modelar un ecosistema de información en red (tipo Waze para emergencias). Se integran múltiples Entradas (reportes ciudadanos descentralizados), centralizados en un Proceso algorítmico que mapea el riesgo dinámicamente, entregando como Salida rutas seguras a los usuarios.</strong>
+        </div>
+      </div>
+
+      <!-- 7.4 Diagrama Entrada -> Proceso -> Salida -->
+      <div class="systems-block">
+        <h3>Diagrama: Entrada → Proceso → Salida</h3>
+        <figure class="diagram-frame">
+          <!-- Reemplaza src por la imagen exportada de tu diagrama IPO (captura o exportación en PNG/JPG) -->
+          <img src="imagenes/diagrama-ipo.png" alt="Diagrama de Entrada, Proceso y Salida del sistema" />
+          <figcaption>Diagrama de Entrada → Proceso → Salida — sistema actualizado</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       8. DOCUMENTACIÓN DE IA
+       ========================================================= -->
+  <section id="documentacion-ia" class="section">
+    <div class="inner">
+      <p class="eyebrow">08 · documentación de ia</p>
+      <h2>Registro de iteraciones</h2>
+      <p class="lede">9 iteraciones de trabajo con IA:</p>
+
+      <div class="ai-grid">
+        <!-- Repite este bloque <article> para cada una de las 9 iteraciones -->
+        <article class="ai-card">
+          <span class="tag">Iteración 1</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>Actúa como guionista y crea un video de 2 minutos basado en el cuento 'Ifigenia, el zorzal y la muerte'. El protagonista debe usar su celular para ver por dónde ir y evitar los tiroteos. Haz un storyboard de 8 escenas.</dd>
+            
+            <dt>Error</dt><dd class="err">Rompe la regla principal de la rúbrica: no se debe introducir tecnología de manera artificial en la primera parte de la historia, hay que respetar el contexto original.</dd>
+            <dt>Corrección</dt><dd class="fix">Pedimos que el guion se adapate a 2 minutos y que se enfoque a dar solucion al problema del relato</dd>
+          </dl>
+        </article>
+        <article class="ai-card">
+          <span class="tag">Iteración 2</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>Corrige el guion. Elimina el celular. Mantén la Parte A (Relato original) estrictamente en su época. Luego, crea la Parte B (Reinterpretación) donde el estudiante propone una app móvil para que la gente reporte tiroteos. Divide los tiempos en 1:20 min para el relato y 0:40 min para la propuesta.</dd>
+            
+            <dt>Error</dt><dd class="err">Proponer construir una app corresponde a la mención de Desarrollo de Software. Para Ingeniería de Sistemas, el enfoque debe ser modelar el sistema, los actores y el flujo de información, no la interfaz</dd>
+            <dt>Corrección</dt><dd class="fix">Se pide que arrgele la parte B del guion para arregalr el objetivo de la mencion de mi carrera</dd>
+          </dl>
+        </article>
+        <article class="ai-card">
+          <span class="tag">Iteración 3</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>Ajusta la Parte B del guion para la mención de Ingeniería de Sistemas. No propongas crear una app. En su lugar, el estudiante debe aparecer mostrando un diagrama de cómo la decisión de avanzar del protagonista falló por falta de datos, y cómo se modelaría un sistema de intercambio de información hoy. Asegura 3 tipos de planos en el storyboard (general, medio, primer plano).</dd>
+            <dt>Resultado final</dt><dd># IFIGENIA, EL ZORZAL Y LA MUERTE
+### Storyboard para video de 2 minutos — Parte A (Relato) + Parte B (Reinterpretación)
+Inspirado en el cuento de Oscar Cerruto
+
+---
+
+**Formato:** El video se divide en dos bloques separados por un corte a negro:
+- **PARTE A — EL RELATO (0:00–1:20):** dramatización fiel a la época del cuento. Sin ningún elemento anacrónico.
+- **PARTE B — LA PROPUESTA (1:20–2:00):** un/a estudiante de Ingeniería de Sistemas rompe la ficción y expone, con un diagrama, por qué la decisión del protagonista falló por falta de información, y cómo se modelaría hoy un sistema de intercambio de datos para ese mismo momento.
+
+**Convención de planos usada en todo el storyboard:**
+`[PG]` Plano general — encuadre amplio, ubica al personaje en el espacio.
+`[PM]` Plano medio — de cintura/pecho hacia arriba, para diálogo y gesto.
+`[PP]` Primer plano — rostro u objeto en detalle, para tensión o información puntual.
+
+**Personajes:**
+- **EL AUDITOR** — hombre gris, metódico, recién nombrado auditor de una empresa.
+- **LA MUJER / "IFIGENIA"** — irrumpe en su cuarto la noche del alzamiento; reaparece al final, armada.
+- **COVARRUBIAS** — amigo del auditor, combatiente de la revolución.
+- **EL HOMBRECITO** — figura errática que el auditor cruza en la calle.
+- **UN ZORZAL** — su canto abre y cierra el relato.
+- **ESTUDIANTE** — de Ingeniería de Sistemas, presenta la Parte B a cámara.
+
+---
+
+## PARTE A — EL RELATO (1:20 min, estrictamente de época)
+
+### A1 — INT. DORMITORIO — NOCHE (0:00–0:12) — `[PP]`
+**Plano:** Primer plano de una lámpara de velador y una caja de fósforos sobre la mesa de noche. Los vidrios tiemblan con los estampidos lejanos.
+**Acción:** El Auditor despierta sobresaltado, enciende el velador y lo apaga de inmediato, por instinto de ocultarse. Raspa un fósforo y enciende un cigarrillo con calma forzada mientras crecen los disparos afuera.
+**Audio:** Ráfagas distantes, ladrido de ametralladoras, tictac de un reloj despertador de cuerda marcando las 2:00 a.m.
+
+### A2 — INT. DORMITORIO — NOCHE (0:12–0:24) — `[PM]`
+**Plano:** Golpes nerviosos en la puerta. Plano medio: entra una mujer descalza, con el cabello suelto, en camisón.
+**Acción:** Se apoya contra la puerta que acaba de cerrar. Una explosión cercana la hace lanzarse hacia la cama, buscando refugio bajo las mantas.
+**Diálogo (ella, entrecortado):** "Perdone usted... no supe a dónde ir."
+**Audio:** Estruendo, un vidrio suelto tintinea como campana de alarma.
+
+### A3 — INT. DORMITORIO — NOCHE (0:24–0:36) — `[PM]`
+**Plano:** Los dos, uno junto al otro, fumando en silencio, mirando el techo. Un zorzal canta afuera, extrañamente sereno en medio de la guerra.
+**Diálogo (ella):** "Es una revolución."
+**Diálogo (él):** "Es una revolución." *(pausa)* "¿Cómo la llamo?"
+**Diálogo (ella, esquiva):** "Póngame el nombre que quiera."
+**Acción:** Él la mira dormir y susurra para sí: *"Ifigenia."* Fundido a negro.
+
+### A4 — INT./EXT. DORMITORIO Y CALLE — MAÑANA (0:36–0:48) — `[PG]`
+**Plano:** Plano general de la habitación en luz de día: la cama vacía, solo un hueco en la almohada. El Auditor se viste con prisa, se ajusta la corbata frente a un espejo con marco de madera.
+**Acción:** Sale a una calle desierta y silenciosa. Al doblar una esquina se topa con el Hombrecito, guarecido bajo un zaguán con el cuello del sobretodo alzado.
+**Diálogo (Hombrecito, con desconfianza):** "¿Y usted a dónde cree que va, con esta revolución allá afuera?"
+**Audio:** Silencio pesado, pasos sobre adoquines.
+
+### A5 — EXT. CALLES / BARRICADA — DÍA (0:48–1:04) — `[PG]`
+**Plano:** Plano general de un camión con hombres armados que pasa disparando; el Auditor se cubre en un zaguán junto al Hombrecito. Corte a una barricada improvisada con piedras y adobes, donde yace un caballo muerto.
+**Acción:** Comienza a llover. El Auditor abandona su refugio en un momento de pánico; una granada estalla a sus espaldas justo donde estaba segundos antes. Corre hasta ponerse a salvo, cubierto de barro.
+**Audio:** Motor rugiendo, ráfagas, trueno de la explosión, lluvia.
+
+### A6 — INT. CASA DE COVARRUBIAS / ESCALERA — DÍA (1:04–1:20) — `[PM]` → `[PP]` → `[PG]`
+**Plano:** Plano medio del Auditor subiendo una escalera descubierta; arriba lo espera Covarrubias con un fusil.
+**Diálogo (Covarrubias):** "Hiciste bien en venir. Toma esto."
+**Acción:** Detrás de Covarrubias aparece una mujer armada, vestida de cuero y con un pañuelo en la cabeza. Primer plano del rostro del Auditor al reconocerla: es ella. Recibe el fusil como un autómata y comienza a bajar la escalera tras Covarrubias, buscando la mirada de la mujer. El zorzal canta en el jardín. Un disparo lo alcanza en la frente; cae al barro, las manos aferradas al arma inútil.
+**Plano final de la Parte A:** Plano general, cámara cenital sobre el cuerpo caído en el jardín. Silencio total salvo el canto del zorzal.
+**Corte a negro.**
+
+---
+
+## PARTE B — LA PROPUESTA (0:40 min)
+
+### B1 — INT. AULA O ESTUDIO — ACTUALIDAD (1:20–1:33) — `[PG]`
+**Plano:** General, de cuerpo entero. El/la ESTUDIANTE está de pie junto a una pizarra o pantalla en blanco, en un espacio contemporáneo (aula, laboratorio o estudio).
+**Acción:** Se presenta a cámara.
+**Diálogo (Estudiante):** "Soy estudiante de Ingeniería de Sistemas. No vengo a proponerles una aplicación — vengo a mostrarles por qué la decisión del protagonista falló, y cómo se modelaría hoy el sistema que le faltó esa noche."
+**Audio:** Ambiente neutro de aula, música mínima.
+
+### B2 — INSERTO: DIAGRAMA EN PIZARRA — ACTUALIDAD (1:33–1:48) — `[PP]`
+**Plano:** Primer plano sobre la pizarra/pantalla, encuadrando el diagrama en detalle.
+**Contenido del diagrama (diseño sugerido en dos filas):**
+- *Fila 1 — "Esa noche":* Nodo "Entrada de datos" tachado y etiquetado *"sin información disponible"* → Nodo "Punto de decisión" (el Auditor en la escalera) con dos salidas posibles, *"Subir"* y *"Esperar"*, sin ninguna variable que incline la elección → conecta solo a *"Subir"* → Nodo "Resultado: impacto".
+- *Fila 2 — "Modelo actual":* el mismo Nodo "Punto de decisión" ahora recibe tres entradas convergentes — *"reporte comunitario"*, *"posición de terceros"*, *"estado de la vía"* — antes de producir una salida.
+**Diálogo (Estudiante, en off):** "En sistemas, toda decisión bajo incertidumbre es función de la información disponible. Él subió con la variable más importante en cero. Hoy modelaríamos ese instante como un sistema de intercambio de información: entradas que alimentan la decisión antes de tomarla, no después."
+**Audio:** Trazo de marcador o transición de diapositiva.
+
+### B3 — INT. AULA O ESTUDIO — CIERRE (1:48–2:00) — `[PM]`
+**Plano:** Medio, de pecho hacia arriba, del Estudiante junto al diagrama ya completo.
+**Diálogo (Estudiante):** "No se trata de tecnología por sí sola. Se trata de que ningún sistema —ni el suyo, ni el nuestro— puede tomar buenas decisiones sin buena información. Esa es la falla que este relato sigue mostrando, casi cien años después."
+**Acción:** El Estudiante mira a cámara en silencio un instante. Se escucha, muy tenue, el canto del zorzal superpuesto al ambiente del aula.
+**Audio:** Canto del zorzal se funde con silencio. Corte a negro. Fin.
+
+---
+
+### Nota de producción
+- **Parte A** debe evitar cualquier objeto, sonido o expresión posterior a la época (nada de plásticos modernos, luces LED, música electrónica, anglicismos actuales). Los recursos —fósforos, velador, reloj de cuerda, radio a válvulas si se necesita— deben ser consistentes con el periodo.
+- **Parte B** usa una textura distinta: iluminación plana, encuadre de aula o entrevista, para que el espectador entienda de inmediato que salió de la ficción y entró a un análisis contemporáneo.
+- El diagrama de B2 puede dibujarse a mano en pizarra o proyectarse como diapositiva simple; lo importante es que visualmente contraste "sin datos → decisión → resultado fatal" contra "datos → decisión → resultado informado".
+- Los tres tipos de plano (`[PG]`, `[PM]`, `[PP]`) están distribuidos tanto en la Parte A como en la Parte B para mantener variedad visual en todo el storyboard.</dd>
+            
+          </dl>
+        </article>
+        <article class="ai-card">
+          <span class="tag">Iteración 4</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>Aplica el viaje del héroe de Joseph Campbell al cuento 'Ifigenia, el zorzal y la muerte'</dd>
+            
+            <dt>Error</dt><dd class="err">La rúbrica exige usar una estructura específica de 10 pasos. Además, centrarse en el romance desvía la atención del problema tecnológico/sistémico de la movilidad.</dd>
+            <dt>Corrección</dt><dd class="fix">Pedir que respete estrictamente los 10 pasos del camino del heroe, y que evite hacer un parrafo general</dd>
+          </dl>
+        </article>
+        <article class="ai-card">
+          <span class="tag">Iteración 5</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>Adapta el relato estrictamente a las 10 etapas de la rúbrica: 1. Mundo ordinario, 2. Llamado, 3. Duda, 4. Mentor, 5. Cruce del umbral, 6. Pruebas, 7. Gran desafío, 8. Recompensa, 9. Regreso, 10. Transformación. Enfócate en su viaje físico hacia su trabajo en medio de la revolución.</dd>
+            
+            <dt>Error</dt><dd class="err">La IA alucinó un final feliz. En el relato original, el protagonista muere de un disparo en la cabeza bajando la escalera.</dd>
+            <dt>Corrección</dt><dd class="fix">Pedirle que siga el fianl de la hsitoria tal cual fue escrito, sin censura alguna</dd>
+          </dl>
+        </article>
+        <article class="ai-card">
+          <span class="tag">Iteración 6</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>Corrige la etapa 8, 9 y 10. Recuerda que el protagonista muere asesinado en el jardín de Covarrubias. Adapta esas últimas etapas para mostrar que el intento de la misión fracasó debido a la falta de información, dejando el aprendizaje para el espectador.</dd>
+            <dt>Resultado final</dt><dd>Aplicando estrictamente las 10 etapas y enfocándome en el trayecto físico —la caminata que en teoría debía llevarlo al Consorcio Términus mientras la ciudad arde—, el cuento se ordena así:
+
+1. Mundo ordinario
+Diez años de contable en una ferretería, ahora coronados por el nombramiento como auditor del Consorcio Términus. Ese cargo, y la cita de las ocho de la mañana para formalizarlo, es la meta concreta que da forma a todo el viaje físico que sigue: una vida ordenada, ambiciosa a su manera modesta, que él cree por fin al alcance.
+
+2. Llamado
+No es un llamado mágico sino administrativo: pase lo que pase afuera, tiene que llegar a esa oficina. El primer disparo que lo despierta a las dos de la madrugada convierte esa obligación cotidiana en una odisea, porque entre él y su destino se ha interpuesto, literalmente de la noche a la mañana, una revolución.
+
+3. Duda
+Se manifiesta dos veces en el trayecto: al salir a una calle desierta y sentir "una sensación de frío" que ya lo hace dudar de haber salido, y más gravemente en el zaguán, cuando el miedo lo paraliza, vomita, y se pregunta amargamente en qué mal momento se le ocurrió abandonar su cuarto —al punto de resignarse a quedar tendido, vencido, sin fuerzas para continuar.
+
+4. Mentor
+El hombrecito del zaguán cumple este papel de forma perturbadora, casi al revés de lo esperado: no lo anima, lo confronta. Le pregunta, con sorna, si algo puede ser tan urgente como para arriesgar la vida por llegar a un empleo —"no hay Términus que valga"— y luego desaparece hacia el peligro él mismo, dejando al protagonista con la pregunta sin resolver sobre si vale la pena seguir.
+
+5. Cruce del umbral
+Ocurre cuando decide reincorporarse al camino "como un sonámbulo" tras el colapso en el zaguán, y sobre todo cuando la avenida Mariscal Santa Cruz —su ruta natural— resulta intransitable, un "hervidero de balas". Ahí abandona la idea de un camino directo y seguro: cruza definitivamente al terreno de la improvisación y el riesgo.
+
+6. Pruebas
+La serie de obstáculos que debe sortear en el desvío: el grupo de hombres armados frente a los que se encoge para pasar inadvertido, el extranjero imprudente que corre delante de él, y la espera agazapado tras la barricada, junto al cadáver del caballo, mientras arrecia la lluvia.
+
+7. Gran desafío
+La explosión de la granada. Abandona su refugio en el peor instante posible y una detonación lo derriba; por una fracción de segundo cree que es su propio cuerpo el que vuela en pedazos. Sobrevive por puro azar, no por mérito ni astucia —es la prueba límite del viaje, un simulacro de muerte que no le enseña nada, solo lo deja aturdido y agradecido de seguir con vida.
+
+8. Recompensa (una recompensa vacía)
+Lo que Covarrubias le entrega no es un premio ganado, sino un objeto sin contexto: un fusil y doscientos cartuchos, "para que no se malgaste la munición" —la única instrucción que recibe. No hay plan, no hay coordenadas, no hay indicación de dónde está el peligro ni quién es el enemigo esa mañana. El propio texto lo señala: no sabe "qué partido tomar" al recibir el arma, la sostiene "como un autómata". La recompensa, entonces, es puramente material y completamente inútil sin la información que la acompañaría en cualquier misión real: el arma sin el contexto operativo es solo peso en las manos.
+
+9. Regreso (el trayecto que fracasa por falta de datos)
+El regreso comienza mal desde su premisa: sigue a Covarrubias sin saber "el plan en que iba a embarcarlo" —el texto es explícito en que ni siquiera conoce el objetivo de la misión en la que ya está metido. Y hay un dato crítico que el propio protagonista había tenido y olvidado: solo al llegar a los últimos peldaños "se dio cuenta de que la escalera era descubierta —había olvidado completamente ese detalle—". Nadie se lo advierte, nadie evalúa el riesgo en voz alta; Covarrubias baja primero sin dar ninguna instrucción táctica. El protagonista desciende distraído, más preocupado por la mirada de Ifigenia que por la bala que puede llegar "de cualquier parte". El regreso colapsa exactamente en el punto donde la información —y no el coraje ni el arma— era lo único que podía salvarlo.
+
+10. Transformación (fracaso, no crecimiento): muere asesinado en el jardín
+A mitad de la escalera recibe un disparo en la frente cuyo origen el relato nunca aclara —ni él ni el lector llegan a saber quién dispara ni por qué. Cae al barro del jardín de Covarrubias, "las manos todavía aferradas a la inútil arma": muere sin haber llegado a su trabajo, sin haber entendido el plan en el que lo metieron, sin haber sabido siquiera que la escalera lo exponía. No hay transformación del héroe: no aprende, no crece, no se redime. Lo único que cambia es su estado, de vivo a muerto, en un instante que él mismo no llega a comprender.ión real es la más literal y la más irónica: pasa de aspirante a auditor a cadáver anónimo de una revolución que nunca le perteneció, mientras el zorzal —indiferente a su meta, su miedo y su muerte— sigue cantando en el jardín como si nada hubiera pasado.</dd>
+            
+          </dl>
+        </article>
+        <article class="ai-card">
+          <span class="tag">Iteración 7</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>Realiza el producto específico para la mención de Ingeniería de Sistemas basado en el cuento. Haz un modelo de cómo se relacionan los actores.</dd>
+            
+            <dt>Error</dt><dd class="err">Eso corresponde a la mención de Redes. Sistemas requiere la lista de actores, diagrama del proceso (Entrada -> Proceso -> Salida), y la propuesta de mejora del sistema completo.</dd>
+            <dt>Corrección</dt><dd class="fix">Pedirle que siga estrictamente los requerimientos para la mencion de Ingenieria de Sistemas</dd>
+          </dl>
+        </article>
+        <article class="ai-card">
+          <span class="tag">Iteración 8</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>No hagas un diagrama de red. Limítate a la estructura de Ingeniería de Sistemas: Lista de actores, Diagrama de Entrada -> Proceso -> Salida, y Propuesta de mejora para evitar que el protagonista tome malas rutas en la revolución.</dd>
+            
+            <dt>Error</dt><dd class="err">Faltó cumplir con el punto de la rúbrica que pide "Detectar dónde existe una dificultad o problema" en el proceso original.</dd>
+            <dt>Corrección</dt><dd class="fix">Pedir que agregue la rubrica faltante al diagrama</dd>
+          </dl>
+        </article>
+        <article class="ai-card">
+          <span class="tag">Iteración 9</span>
+          <dl>
+            <dt>Herramienta</dt><dd>CLAUDE</dd>
+            <dt>Prompt</dt><dd>Añade una sección específica identificando cuál es la dificultad o problema en el proceso original de la historia (el cuello de botella de la información). Luego, detalla tu propuesta de mejora actualizando todo el sistema.</dd>
+            <dt>Resultado final</dt><dd>Identificación del cuello de botella
+
+El problema no es que al auditor le faltaran por completo los datos — de hecho tuvo contacto con cuatro fuentes distintas en menos de doce horas: Covarrubias, Ifigenia, el hombrecito y su propia percepción del entorno. El cuello de botella está en el nodo de proceso: en el diagrama anterior, ese único bloque "Auditor decide" recibe las tres señales de entrada y las convierte en una sola salida binaria (subir / no subir), sin ningún paso intermedio que las:
+
+agregue (nunca se cruzan entre sí — la orden de Covarrubias no se contrasta con lo que Ifigenia no dice, ni con el rumor del hombrecito),
+valide (ninguna señal se confirma antes de actuar; la ambigüedad del hombrecito pesa igual que cualquier dato concreto),
+ni persista (el dato más crítico de todos —que la escalera era descubierta— existía en la memoria del propio auditor, pero se pierde entre la entrada y la salida porque el proceso no tiene ningún mecanismo de retención o verificación de estado).
+
+En términos de Ingeniería de Sistemas: no es un problema de volumen de información, sino de arquitectura del proceso — un único punto de decisión sin función de agregación, sin regla de confirmación mínima y sin memoria de estado, por donde cualquier señal (buena o mala) pasa directo a la salida.
+
+Propuesta de mejora — sistema actualizado
+
+La actualización no agrega tecnología nueva a la historia: redefine el proceso para que ninguna señal llegue a la salida sin pasar por una función de agregación con regla de confirmación, y agrega la entrada que antes solo vivía en la memoria del auditor —la verificación de estado de la ruta— como un dato formal del sistema.
+
+Los cambios centrales frente al sistema original:
+
+Entradas: de tres señales sueltas a cuatro, donde la más importante —la verificación de estado de la ruta— deja de ser un recuerdo perdido del auditor y pasa a ser un dato formal del sistema.
+Proceso: de un solo nodo que ejecuta cualquier señal recibida, a un proceso con regla explícita de confirmación mínima (dos o más señales deben coincidir antes de producir una salida).
+Salidas: de un resultado binario con un desenlace fatal posible, a dos salidas seguras — avanzar con respaldo, o esperar y reevaluar — eliminando por diseño la salida "impacto fatal" que existía en el modelo original.
+
+Este es exactamente el punto que la escena del estudiante en el guion debe transmitir: la falla no estaba en la valentía ni en la suerte del protagonista, sino en que el sistema nunca exigió una segunda confirmación antes de dejarlo avanzar.</dd>
+            
+          </dl>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       9. PRESENTACIÓN
+       ========================================================= -->
+  <section id="presentacion" class="section">
+    <div class="inner">
+      <p class="eyebrow">09 · presentación</p>
+      <h2>Diapositivas del proyecto</h2>
+      
+      <div class="media-frame">
+        <!-- Reemplaza el src de abajo por el enlace de embed de tu presentación -->
+        <iframe
+          src="https://docs.google.com/presentation/d/1irrdrmlrSfC2mA44FsMhFXUmOBcbD5B8mkDET4GLoJ0/edit?usp=sharing"
+          title="Presentación del proyecto"
+          loading="lazy"
+          allowfullscreen>
+        </iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       10. FOOTER
+       ========================================================= -->
+  <footer id="footer" class="section footer">
+    <div class="inner">
+      <p class="eyebrow">10 · cierre</p>
+      <h2>Conclusiones</h2>
+      
+      <div class="placeholder">
+        <strong>Comprender el contexto de un problema es el paso previo a cualquier solución tecnológica. A través de este relato, queda claro que la tecnología no debe aplicarse de manera forzada, sino que debe analizarse la estructura de los procesos humanos. Al modelar este trágico evento bajo el lente de la Ingeniería de Sistemas, se comprobó que el flujo correcto de la información salva vidas, transformando un escenario de incertidumbre absoluta en un sistema estructurado de toma de decisiones.</strong>
+      </div>
+
+      <div class="credits">
+        <!-- Edita los datos de crédito según corresponda -->
+        <span>MISAEL ALEJANDRO DEL CARPIO GAMBOA · Ingeniería de Sistemas</span>
+        <span>Basado en "Ifigenia, el zorzal y la muerte" de Oscar Cerruto</span>
+        <span>UMSA · 2026</span>
+      </div>
+    </div>
+  </footer>
+
+</main>
+</body>
+</html>
